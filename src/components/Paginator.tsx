@@ -9,6 +9,10 @@ export interface Props {
 
 const Paginator: FC<Props> = ({ paginationResult, setPage }) => {
 
+    if (paginationResult.PageCount === 0) {
+        return null
+    }
+
     const handleChange = (_: React.ChangeEvent<unknown>, value: number) => {
         setPage(value)
     }
@@ -17,9 +21,10 @@ const Paginator: FC<Props> = ({ paginationResult, setPage }) => {
         <Stack spacing={2} sx={{
             alignItems: 'center'
         }}>
-            <Typography>Page {paginationResult.Page} of {paginationResult.PageCount}</Typography>
+            <Typography aria-live="polite">Page {paginationResult.Page} of {paginationResult.PageCount}</Typography>
             <Pagination
                 count={paginationResult.PageCount}
+                page={paginationResult.Page}
                 showFirstButton
                 showLastButton
                 onChange={handleChange}

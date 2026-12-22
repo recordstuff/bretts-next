@@ -9,3 +9,19 @@
     flex-direction: column;
     gap: 1.5rem;
 }
+
+.results {
+    min-width: 0;
+    position: relative;
+}
+
+.progress {
+    inset: 0 0 auto;
+    pointer-events: none;
+    position: absolute;
+    z-index: 1;
+}
+
+.status {
+    padding-block: 1.5rem;
+}

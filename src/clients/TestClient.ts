@@ -9,8 +9,8 @@ class TestClient extends HttpClient {
         await this.get<void>('throwerror')
     }
 
-    public async writeLogEntry(): Promise<void> {
-        await this.get<void>('structuredlogentry')
+    public async writeLogEntry(): Promise<boolean> {
+        return this.get<boolean>('structuredlogentry')
     }
 
     public async shutdown(): Promise<void> {

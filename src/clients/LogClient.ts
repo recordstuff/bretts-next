@@ -1,21 +1,19 @@
 import { HttpClient } from './HttpClient'
 import { LogDetail } from '@/models/LogDetail'
-import { LogSearchParameters } from '@/models/LogSearchParameters'
+import { LogSearchParameters, LogSearchResult } from '@/models/LogSearchParameters'
 import { LogNew } from '@/models/LogNew'
-import { LogSummary } from '@/models/LogSummary'
-import { PaginationResult } from '@/models/PaginationResult'
 
 class LogClient extends HttpClient {
     constructor() {
         super('log')
     }
 
-    public getLogs(searchParameters: LogSearchParameters): Promise<PaginationResult<LogSummary>> {
-        return this.post<LogSearchParameters, PaginationResult<LogSummary>>('logs', searchParameters)
+    public getLogs(searchParameters: LogSearchParameters, signal?: AbortSignal): Promise<LogSearchResult> {
+        return this.post<LogSearchParameters, LogSearchResult>('logs', searchParameters, signal)
     }
 
-    public getAttributes(): Promise<string[]> {
-        return this.get<string[]>('attributes')
+    public getAttributes(signal?: AbortSignal): Promise<string[]> {
+        return this.get<string[]>('attributes', null, signal)
     }
 
     public getLog(guid: string): Promise<LogDetail> {

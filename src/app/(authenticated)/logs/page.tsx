@@ -1,175 +1,126 @@
 'use client'
 
-import { Box, TableBody, TableCell, TableRow, TextField } from '@mui/material'
+import ChevronRightIcon from '@mui/icons-material/ChevronRight'
+import { Alert, Button, TableBody, TableCell, TableRow } from '@mui/material'
 import Link from 'next/link'
-import LogAttributeFilters from '@/components/LogAttributeFilters'
-import { DEFAULT_PAGE_SIZE } from '@/constants/pagination'
+import { Fragment, useContext, useEffect, useRef } from 'react'
 import { LeftDrawerContext } from '@/components/LeftDrawerProvider'
 import PaginatedEntityList from '@/components/PaginatedEntityList'
-import { PleaseWaitContext } from '@/components/PleaseWaitProvider'
-import { emptyPaginationResult, PaginationResult } from '@/models/PaginationResult'
-import { FC, useCallback, useContext, useEffect, useState } from 'react'
-import { logClient } from '@/clients/LogClient'
-import { LogAttributeFilter } from '@/models/LogAttributeFilter'
-import { getLogEventLevelName, LOG_EVENT_LEVEL_OPTIONS, LogEventLevel } from '@/models/LogEventLevel'
-import { logFilterNeedsValue } from '@/models/LogFilterOperator'
-import { LogSummary } from '@/models/LogSummary'
-import { NameValuePair } from '@/models/NameValuePair'
-import { LogsSortColumn } from '@/models/LogsSortColumn'
-import { SortDirection } from '@/models/SortDirection'
-import OptionFilter from '@/components/OptionFilter'
 import SortableTableHead from '@/components/SortableTableHead'
-import { useTableSort } from '@/hooks/useTableSort'
+import { getLogEventLevelName } from '@/models/LogEventLevel'
+import { LogsSortColumn } from '@/models/LogsSortColumn'
+import LogToolbar from './LogToolbar'
+import { useLogSearch } from './useLogSearch'
+import styles from './logs.module.css'
 
-const LOG_LEVEL_OPTIONS: NameValuePair<LogEventLevel | null>[] = [
-    { Name: 'Any', Value: null },
-    ...LOG_EVENT_LEVEL_OPTIONS,
-]
-
-const LOG_SORT_COLUMNS = [
-    { label: 'Id', column: LogsSortColumn.Id },
+const columns = [
     { label: 'Timestamp', column: LogsSortColumn.TimeStamp },
     { label: 'Level', column: LogsSortColumn.Level },
     { label: 'Message', column: LogsSortColumn.Message },
     { label: 'Source', column: LogsSortColumn.SourceContext },
 ] as const
 
-const Logs: FC = () => {
-    const [paginationResult, setPaginationResult] = useState<PaginationResult<LogSummary>>(emptyPaginationResult())
-    const [page, setPage] = useState(1)
-    const [searchText, setSearchText] = useState('')
-    const [from, setFrom] = useState('')
-    const [to, setTo] = useState('')
-    const [level, setLevel] = useState<LogEventLevel | null>(null)
-    const { handleSort, sortColumn, sortDirection } = useTableSort(
-        LogsSortColumn.TimeStamp,
-        setPage,
-        SortDirection.Descending
-    )
-    const [attributes, setAttributes] = useState<string[]>([])
-    const [attributeFilters, setAttributeFilters] = useState<LogAttributeFilter[]>([])
-    const { actions: { waitFor } } = useContext(PleaseWaitContext)
-    const { firstBreadcrumb, setPageTitle } = useContext(LeftDrawerContext)
+const localDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+const localTime = new Intl.DateTimeFormat(undefined, {
+    hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3, hourCycle: 'h23',
+})
 
-    const getLogs = useCallback(async (): Promise<void> => {
-        let fromValue = null
-        let toValue = null
-        let searchTextValue = null
-
-        if (from.length > 0) {
-            fromValue = new Date(from).toISOString()
-        }
-        if (to.length > 0) {
-            toValue = new Date(to).toISOString()
-        }
-        if (searchText.trim().length > 0) {
-            searchTextValue = searchText.trim()
-        }
-
-        const completeAttributeFilters = attributeFilters.filter(filter => {
-            if (!logFilterNeedsValue(filter.Operator)) {
-                return true
-            }
-
-            return filter.Value !== null && filter.Value.trim().length > 0
-        })
-
-        const response = await waitFor(() => logClient.getLogs({
-                Page: page,
-                PageSize: DEFAULT_PAGE_SIZE,
-                SearchText: searchTextValue,
-                From: fromValue,
-                To: toValue,
-                Level: level,
-                SortColumn: sortColumn,
-                SortDirection: sortDirection,
-                AttributeFilters: completeAttributeFilters,
-            }))
-        setPaginationResult(response)
-    }, [page, searchText, from, to, level, sortColumn, sortDirection, attributeFilters, waitFor])
-
-    useEffect(() => {
-        setPageTitle('Log')
-        firstBreadcrumb({ title: 'Log', url: '/logs' })
-        logClient.getAttributes().then(setAttributes)
-    }, [setPageTitle, firstBreadcrumb])
-
-    useEffect(() => {
-        // The response updates state after await; this rule misidentifies async loaders.
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- https://github.com/react/react/issues/34905
-        getLogs()
-    }, [getLogs])
-
-    const updateLevel = (value: LogEventLevel | null): void => {
-        setLevel(value)
-        setPage(1)
-    }
-
+function Timestamp({ value }: { value: string | null }) {
+    if (!value) return <>No timestamp</>
+    const timestamp = new Date(value)
     return (
-        <PaginatedEntityList
-            addHref="/log"
-            addLabel="Add Log"
-            filters={(
-                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                    <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: '2fr 1fr' } }}>
-                        <TextField
-                            fullWidth
-                            label="Text search"
-                            onChange={event => { setSearchText(event.target.value); setPage(1) }}
-                            value={searchText}
-                        />
-                        <OptionFilter
-                            label="Level"
-                            options={LOG_LEVEL_OPTIONS}
-                            selectedValue={level}
-                            setSelectedValue={updateLevel}
-                        />
-                    </Box>
-                    <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>
-                        <TextField
-                            label="From"
-                            onChange={event => { setFrom(event.target.value); setPage(1) }}
-                            slotProps={{ inputLabel: { shrink: true } }}
-                            type="datetime-local"
-                            value={from}
-                        />
-                        <TextField
-                            label="To"
-                            onChange={event => { setTo(event.target.value); setPage(1) }}
-                            slotProps={{ inputLabel: { shrink: true } }}
-                            type="datetime-local"
-                            value={to}
-                        />
-                    </Box>
-                    <LogAttributeFilters
-                        attributes={attributes}
-                        filters={attributeFilters}
-                        onChange={filters => { setAttributeFilters(filters); setPage(1) }}
-                    />
-                </Box>
-            )}
-            paginationResult={paginationResult}
-            setPage={setPage}
-        >
-            <SortableTableHead
-                columns={LOG_SORT_COLUMNS}
-                onSort={handleSort}
-                sortColumn={sortColumn}
-                sortDirection={sortDirection}
-            />
-            <TableBody>
-                {paginationResult.Items.map(log => (
-                    <TableRow key={log.Guid}>
-                        <TableCell><Link className="entity-id-link" href={`/log/${log.Guid}`}>{log.Guid}</Link></TableCell>
-                        <TableCell>{log.TimeStamp}</TableCell>
-                        <TableCell>{getLogEventLevelName(log.Level)}</TableCell>
-                        <TableCell>{log.Message}</TableCell>
-                        <TableCell>{log.SourceContext}</TableCell>
-                    </TableRow>
-                ))}
-            </TableBody>
-        </PaginatedEntityList>
+        <time dateTime={value} title={`${value} · Shown in ${localDate.resolvedOptions().timeZone}`}>
+            {localTime.format(timestamp)}
+            <small>{localDate.format(timestamp)}</small>
+        </time>
     )
 }
 
-export default Logs
+export default function Logs() {
+    const { firstBreadcrumb, setPageTitle } = useContext(LeftDrawerContext)
+    const viewer = useLogSearch()
+    const section = useRef<HTMLElement>(null)
+    const { result, expanded, setExpanded, error, validation } = viewer
+
+    useEffect(() => {
+        setPageTitle('Log Viewer')
+        firstBreadcrumb({ title: 'Log', url: '/logs' })
+    }, [setPageTitle, firstBreadcrumb])
+
+    let emptyMessage = <>No events match these filters. <Button onClick={viewer.clear}>Clear filters</Button></>
+    if (validation) emptyMessage = <>Complete the filters above to view events.</>
+    if (error) {
+        emptyMessage = <Alert severity="error" action={<Button onClick={viewer.refresh}>Retry</Button>}>{error}</Alert>
+    }
+
+    return (
+        <section ref={section} tabIndex={-1} className={styles.viewer} aria-label="Log viewer">
+            <PaginatedEntityList
+                filters={<LogToolbar viewer={viewer} />}
+                paginationResult={result}
+                setPage={next => {
+                    viewer.setPage(next)
+                    section.current?.focus({ preventScroll: true })
+                    section.current?.scrollIntoView({ block: 'start' })
+                }}
+                loading={viewer.loading}
+                columnCount={columns.length}
+                emptyMessage={emptyMessage}
+                tableClassName={styles.events}
+            >
+                <SortableTableHead
+                    columns={columns}
+                    onSort={viewer.handleSort}
+                    sortColumn={viewer.sortColumn}
+                    sortDirection={viewer.sortDirection}
+                />
+                <TableBody>
+                    {result.Items.map(log => {
+                        const open = expanded === log.Guid
+                        const level = getLogEventLevelName(log.Level) || 'Unknown'
+                        const message = log.Message || 'No message'
+                        const toggle = () => {
+                            if (open) setExpanded(undefined)
+                            else setExpanded(log.Guid)
+                        }
+
+                        return (
+                            <Fragment key={log.Guid}>
+                                <TableRow className={styles.event} onClick={toggle} selected={open}>
+                                    <TableCell>
+                                        <button className={styles.expand} type="button" aria-expanded={open}
+                                            aria-label={`Event ${log.TimeStamp ?? log.Guid} · ${level}`}>
+                                            <ChevronRightIcon fontSize="small" />
+                                            <Timestamp value={log.TimeStamp} />
+                                        </button>
+                                    </TableCell>
+                                    <TableCell><span className={styles.level} data-level={level}>{level}</span></TableCell>
+                                    <TableCell><span className={styles.message}>{message}</span></TableCell>
+                                    <TableCell title={log.SourceContext ?? undefined}>
+                                        <span className={styles.source}>{log.SourceContext?.split('.').at(-1) || '—'}</span>
+                                    </TableCell>
+                                </TableRow>
+                                {open && (
+                                    <TableRow className={styles.details}>
+                                        <TableCell colSpan={columns.length}>
+                                            <pre>{message}</pre>
+                                            <div className={styles.metadata}>
+                                                <span><b>Source</b> {log.SourceContext || '—'}</span>
+                                                <span><b>Server</b> {log.ServerName || '—'}</span>
+                                                <span><b>Environment</b> {log.Environment || '—'}</span>
+                                                <span><b>Id</b> {log.Guid}</span>
+                                                <Link className="entity-id-link" href={`/log/${log.Guid}`} onClick={() => viewer.rememberView(false)}>
+                                                    Edit Log
+                                                </Link>
+                                            </div>
+                                        </TableCell>
+                                    </TableRow>
+                                )}
+                            </Fragment>
+                        )
+                    })}
+                </TableBody>
+            </PaginatedEntityList>
+        </section>
+    )
+}

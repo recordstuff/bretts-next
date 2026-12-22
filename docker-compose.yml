@@ -5,7 +5,7 @@ services:
     build: .
 # restart unless stopped for start on boot
     restart: unless-stopped        
-# we need https. http is 3000
+# http is 3000 https is handled by apache
     ports:
     - 3000:3000
     

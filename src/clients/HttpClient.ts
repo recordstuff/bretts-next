@@ -70,14 +70,14 @@ export abstract class HttpClient extends HttpBase {
         this._basePath = basePath
     }
 
-    protected async get<Response>(url: string, params: object | null = null): Promise<Response> {
-        const response = await this.client.get<Response>(`${this._basePath}/${url}`, {params})
+    protected async get<Response>(url: string, params: object | null = null, signal?: AbortSignal): Promise<Response> {
+        const response = await this.client.get<Response>(`${this._basePath}/${url}`, { params, signal })
 
         return response.data
     }
 
-    protected async post<Body, Response>(url: string, body: Body): Promise<Response> {
-        const response = await this.client.post<Response>(`${this._basePath}/${url}`, body)
+    protected async post<Body, Response>(url: string, body: Body, signal?: AbortSignal): Promise<Response> {
+        const response = await this.client.post<Response>(`${this._basePath}/${url}`, body, { signal })
 
         return response.data
     }

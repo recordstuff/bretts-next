@@ -2,10 +2,11 @@
 
 import AddIcon from '@mui/icons-material/Add'
 import DeleteIcon from '@mui/icons-material/Delete'
-import { Box, Button, FormControl, IconButton, InputLabel, MenuItem, Select, SelectChangeEvent, TextField } from '@mui/material'
+import { logClient } from '@/clients/LogClient'
+import { Alert, Autocomplete, Box, Button, LinearProgress, FormControl, IconButton, InputLabel, MenuItem, Select, SelectChangeEvent, TextField } from '@mui/material'
 import { LogAttributeFilter } from '@/models/LogAttributeFilter'
 import { LogFilterOperator, logFilterNeedsValue } from '@/models/LogFilterOperator'
-import { FC, useId } from 'react'
+import { FC, useEffect, useId, useState } from 'react'
 
 const OPERATORS = [
     { label: 'exists', value: LogFilterOperator.Exists },
@@ -21,14 +22,35 @@ const OPERATORS = [
 ] as const
 
 interface LogAttributeFiltersProps {
-    attributes: string[]
+
     filters: LogAttributeFilter[]
     onChange: (filters: LogAttributeFilter[]) => void
 }
 
-const LogAttributeFilters: FC<LogAttributeFiltersProps> = ({ attributes, filters, onChange }) => {
-    const attributeLabelId = useId()
+const LogAttributeFilters: FC<LogAttributeFiltersProps> = ({ filters, onChange }) => {
+    const [attributes, setAttributes] = useState<string[]>()
+    const [failed, setFailed] = useState(false)
+    const [attempt, setAttempt] = useState(0)
+    useEffect(() => {
+        const controller = new AbortController()
+        const { signal } = controller
+        logClient.getAttributes(signal)
+            .then(names => { if (!signal.aborted) setAttributes(names) })
+            .catch(() => { if (!signal.aborted) setFailed(true) })
+        return () => controller.abort()
+    }, [attempt])
     const operatorLabelId = useId()
+
+
+    if (failed) {
+        const retry = () => {
+            setFailed(false)
+            setAttempt(attempt + 1)
+        }
+        return <Alert severity="warning" action={<Button onClick={retry}>Retry</Button>}>Could not load attribute names.</Alert>
+    }
+    if (!attributes) return <LinearProgress aria-label="Loading attributes" />
+    if (!attributes.length && !filters.length) return <Alert severity="info">No structured attributes found.</Alert>
 
     const addFilter = (): void => {
         if (attributes.length === 0) {
@@ -37,7 +59,7 @@ const LogAttributeFilters: FC<LogAttributeFiltersProps> = ({ attributes, filters
 
         onChange([
             ...filters,
-            { Attribute: attributes[0], Operator: LogFilterOperator.Exists, Value: null },
+            { Attribute: '', Operator: LogFilterOperator.Exists, Value: null },
         ])
     }
 
@@ -59,21 +81,18 @@ const LogAttributeFilters: FC<LogAttributeFiltersProps> = ({ attributes, filters
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             {filters.map((filter, index) => (
                 <Box
-                    key={`${filter.Attribute}-${index}`}
-                    sx={{ alignItems: 'center', display: 'grid', gap: 1, gridTemplateColumns: { xs: '1fr auto', md: '2fr 1.5fr 2fr auto' } }}
+                    key={index}
+                    sx={{ alignItems: 'center', display: 'flex', gap: 1, flexWrap: 'wrap' }}
                 >
-                    <FormControl fullWidth>
-                        <InputLabel id={`${attributeLabelId}-${index}`}>Attribute</InputLabel>
-                        <Select
-                            label="Attribute"
-                            labelId={`${attributeLabelId}-${index}`}
-                            onChange={(event: SelectChangeEvent) => updateFilter(index, { ...filter, Attribute: event.target.value })}
-                            value={filter.Attribute}
-                        >
-                            {attributes.map(attribute => <MenuItem key={attribute} value={attribute}>{attribute}</MenuItem>)}
-                        </Select>
-                    </FormControl>
-                    <FormControl fullWidth>
+                    <Autocomplete
+                        size="small"
+                        sx={{ flex: '2 1 12rem', minWidth: 0 }}
+                        options={attributes}
+                        value={filter.Attribute || null}
+                        onChange={(_, value) => updateFilter(index, { ...filter, Attribute: value ?? '' })}
+                        renderInput={params => <TextField {...params} label="Attribute" />}
+                    />
+                    <FormControl size="small" sx={{ flex: '1 1 10rem', minWidth: 0 }}>
                         <InputLabel id={`${operatorLabelId}-${index}`}>Operator</InputLabel>
                         <Select
                             label="Operator"
@@ -95,7 +114,8 @@ const LogAttributeFilters: FC<LogAttributeFiltersProps> = ({ attributes, filters
                     </FormControl>
                     {logFilterNeedsValue(filter.Operator) && (
                         <TextField
-                            fullWidth
+                            size="small"
+                            sx={{ flex: '2 1 10rem', minWidth: 0 }}
                             label="Value"
                             onChange={event => updateFilter(index, { ...filter, Value: event.target.value })}
                             value={filter.Value ?? ''}

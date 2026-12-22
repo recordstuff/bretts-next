@@ -23,8 +23,12 @@ const Settings: FC = () => {
 
     const writeLogEntry = async (): Promise<void> => {
         try {
-            await testClient.writeLogEntry()
-            showSnackbar('The test log entry was written.', AppSnackbarSeverity.Success)
+            const enabled = await testClient.writeLogEntry()
+            if (!enabled) {
+                showSnackbar('Information logging is disabled. No test event was written.', AppSnackbarSeverity.Warning)
+                return
+            }
+            showSnackbar('The test event was submitted to the logger.', AppSnackbarSeverity.Success)
         } catch {
             showSnackbar('The test log entry could not be written.', AppSnackbarSeverity.Error)
         }

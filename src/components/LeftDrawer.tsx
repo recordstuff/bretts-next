@@ -247,7 +247,7 @@ const LeftDrawer: FC<Props> = ({ children }) => {
                 </Box>
                 <Box
                     component="main"
-                    sx={{ flexGrow: 1, bgcolor: 'background.paper', p: 3 }}
+                    sx={{ flexGrow: 1, minWidth: 0, bgcolor: 'background.paper', p: 3 }}
                 >
                     <Stack>
                         <Toolbar />
