@@ -54,11 +54,22 @@ export function readLogEvent(raw: string | null) {
     }
 }
 
-export function propertyFilter(name: string, value: unknown): LogAttributeFilter | undefined {
-    if (!name.trim() || name.startsWith('@')) return
-    if (value === null || isContainer(value) || !propertyText(value).trim()
-        || (typeof value === 'number' && !Number.isSafeInteger(value))) {
-        return { Attribute: name, Operator: LogFilterOperator.Exists, Value: null }
+export function propertyFilter(keys: string[], value: unknown, exclude: boolean): LogAttributeFilter | undefined {
+    const [Attribute, ...Path] = keys
+    if (Attribute.startsWith('@') || Path.length > 16 || keys.some(key => !key.trim() || key.length > 4000)) return
+
+    let text: string | null = null
+    if (value !== null && !isContainer(value)) {
+        text = propertyText(value)
+        if (!text.trim() || text.length > 4000 || (typeof value === 'number' && !Number.isSafeInteger(value))) {
+            text = null
+        }
     }
-    return { Attribute: name, Operator: LogFilterOperator.Equals, Value: propertyText(value) }
+    let Operator = LogFilterOperator.Equals
+    if (exclude) Operator = LogFilterOperator.Excludes
+    if (text === null) {
+        Operator = LogFilterOperator.Exists
+        if (exclude) Operator = LogFilterOperator.DoesNotExist
+    }
+    return { Attribute, Path, Operator, Value: text }
 }

@@ -1,4 +1,4 @@
-import { LogAttributeFilter } from './LogAttributeFilter'
+import { LogAttributeFilter, LogAttributeGroup } from './LogAttributeFilter'
 import { LogEventLevel } from './LogEventLevel'
 import { LogsSortColumn } from './LogsSortColumn'
 import { LogSummary } from './LogSummary'
@@ -17,6 +17,8 @@ export interface LogSearchParameters {
     SortColumn: LogsSortColumn
     SortDirection: SortDirection
     AttributeFilters: LogAttributeFilter[]
+    AttributeGroups?: LogAttributeGroup[]
+    MatchAnyGroup?: boolean
 }
 
 export interface LogSearchResult extends PaginationResult<LogSummary> {

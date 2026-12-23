@@ -9,7 +9,10 @@ import Link from 'next/link'
 import { RefObject } from 'react'
 import LogAttributeFilters from '@/components/LogAttributeFilters'
 import { LOG_EVENT_LEVEL_OPTIONS, LogEventLevel } from '@/models/LogEventLevel'
-import { LogFilters, timeRanges, useLogSearch } from './useLogSearch'
+import { timeRanges } from '@/models/SavedLogSearch'
+import AttributeChips from './AttributeChips'
+import SavedSearches from './SavedSearches'
+import { LogFilters, useLogSearch } from './useLogSearch'
 import styles from './logs.module.css'
 
 const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone
@@ -29,7 +32,8 @@ export default function LogToolbar({ viewer, attributesButton }: ToolbarProps) {
     if (loading && !updated) count = 'Loading events…'
     if (viewer.error || viewer.validation) count = ''
     let attributeLabel = 'Attributes'
-    if (filters.attributes.length) attributeLabel = `Attributes (${filters.attributes.length})`
+    const conditions = filters.groups.flatMap(group => group.Filters).length
+    if (conditions) attributeLabel = `Attributes (${conditions})`
 
     return (
         <div className={styles.toolbar}>
@@ -97,20 +101,24 @@ export default function LogToolbar({ viewer, attributesButton }: ToolbarProps) {
                         ref={attributesButton} aria-expanded={attributesOpen} onClick={() => setAttributesOpen(!attributesOpen)}>
                         {attributeLabel}
                     </Button>
-                    <Button size="small" onClick={() => { viewer.clear(); setAttributesOpen(false) }}>Clear filters</Button>
+                    <Button size="small" onClick={viewer.clear}>Clear filters</Button>
                 </div>
                 {attributesOpen && (
                     <LogAttributeFilters
-                        filters={filters.attributes}
-                        onChange={attributes => changeFilters({ attributes })}
+                        groups={filters.groups}
+                        matchAnyGroup={filters.matchAnyGroup}
+                        onChange={(groups, matchAnyGroup) => changeFilters({ groups, matchAnyGroup })}
                     />
                 )}
+                {!attributesOpen && <AttributeChips viewer={viewer} />}
                 {viewer.validation && <Alert severity="warning">{viewer.validation}</Alert>}
             </div>
             <div className={styles.status}>
                 <strong aria-live="polite">{count}</strong>
                 {updated && !viewer.validation && <span>Updated {updated.toLocaleTimeString()}</span>}
+                {viewer.saved && <span className={styles.savedName} title={viewer.saved.Name}>{viewer.saved.Name}</span>}
                 <div className={styles.actions}>
+                    <SavedSearches viewer={viewer} />
                     <FormControlLabel control={
                         <Switch size="small" checked={automatic} onChange={event => viewer.setAutomatic(event.target.checked)} />
                     } label={status} />

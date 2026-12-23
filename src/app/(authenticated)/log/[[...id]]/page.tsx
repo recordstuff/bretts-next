@@ -7,6 +7,7 @@ import { PleaseWaitContext } from '@/components/PleaseWaitProvider'
 import { AppSnackbarSeverity } from '@/models/AppSnackbarState'
 import { emptyLogDetail, LogDetail } from '@/models/LogDetail'
 import { LOG_EVENT_LEVEL_OPTIONS, LogEventLevel } from '@/models/LogEventLevel'
+import { toLocalDateTime } from '@/helpers/toLocalDateTime'
 import { toLogNew } from '@/models/LogNew'
 import { NameValuePair } from '@/models/NameValuePair'
 import { logClient } from '@/clients/LogClient'
@@ -14,16 +15,6 @@ import OptionFilter from '@/components/OptionFilter'
 import { useAppSnackbar } from '@/components/AppSnackbarProvider'
 import { useParams, useRouter } from 'next/navigation'
 import { ChangeEvent, FC, useCallback, useContext, useEffect, useState } from 'react'
-
-const toLocalDateTime = (value: string | null): string => {
-    if (value === null || value.length === 0) {
-        return ''
-    }
-
-    const date = new Date(value)
-    date.setMinutes(date.getMinutes() - date.getTimezoneOffset())
-    return date.toISOString().slice(0, 16)
-}
 
 const LOG_DETAIL_LEVEL_OPTIONS: NameValuePair<LogEventLevel | ''>[] = [
     { Name: 'None', Value: '' },

@@ -1,0 +1,79 @@
+.editor,
+.group {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .75rem;
+    color: var(--ink);
+    font-size: .88rem;
+}
+
+.group {
+    padding: .75rem;
+    border: 1px solid var(--line);
+    border-radius: .45rem;
+    background: #f7f9fd;
+}
+
+.header,
+.match,
+.condition,
+.path {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .5rem;
+    min-width: 0;
+}
+
+.header {
+    justify-content: space-between;
+}
+
+.match button {
+    padding: .18rem .55rem;
+}
+
+.match button[aria-pressed="true"] {
+    background: #395886;
+    color: white;
+}
+
+.add {
+    justify-self: start;
+}
+
+.field,
+.operator {
+    flex: 1 1 12rem;
+    min-width: 0;
+    background: white;
+}
+
+.operator {
+    flex-basis: 10rem;
+}
+
+.path {
+    flex-basis: 100%;
+    overflow-wrap: anywhere;
+}
+
+@container (max-width: 34rem) {
+    .group {
+        padding: .65rem;
+    }
+
+    .condition > .field,
+    .condition > .operator {
+        flex-basis: 100%;
+    }
+
+    .condition {
+        justify-content: flex-end;
+    }
+
+    .condition + .condition {
+        border-top: 1px solid var(--line);
+        padding-top: .75rem;
+    }
+}

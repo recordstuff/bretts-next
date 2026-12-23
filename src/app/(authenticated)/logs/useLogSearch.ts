@@ -2,7 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { isAxiosError } from 'axios'
 import { logClient } from '@/clients/LogClient'
 import { useTableSort } from '@/hooks/useTableSort'
-import { LogAttributeFilter } from '@/models/LogAttributeFilter'
+import { toLocalDateTime } from '@/helpers/toLocalDateTime'
+import { LOG_VIEWER_RETURN_KEY, LogSearchDefinition, SavedLogSearch } from '@/models/SavedLogSearch'
+import { narrowSearch } from './narrowSearch'
+import { LogAttributeFilter, LogAttributeGroup } from '@/models/LogAttributeFilter'
 import { LogEventLevel } from '@/models/LogEventLevel'
 import { LogFilterOperator, logFilterNeedsValue } from '@/models/LogFilterOperator'
 import { LogSearchResult } from '@/models/LogSearchParameters'
@@ -11,29 +14,24 @@ import { LogSummary } from '@/models/LogSummary'
 import { emptyPaginationResult } from '@/models/PaginationResult'
 import { SortDirection } from '@/models/SortDirection'
 
-export const timeRanges = {
-    all: 'All time',
-    '15': 'Last 15 minutes',
-    '60': 'Last hour',
-    '1440': 'Last 24 hours',
-    '10080': 'Last 7 days',
-    custom: 'Custom range',
-}
-
 export interface LogFilters {
     text: string
-    range: keyof typeof timeRanges
+    range: LogSearchDefinition['Range']
     from: string
     to: string
     levels: LogEventLevel[]
-    attributes: LogAttributeFilter[]
+    groups: LogAttributeGroup[]
+    matchAnyGroup: boolean
 }
 
 const initialFilters: LogFilters = {
-    text: '', range: 'all', from: '', to: '', levels: [], attributes: [],
+    text: '', range: 'all', from: '', to: '', levels: [], groups: [], matchAnyGroup: false,
 }
 
+type SearchIdentity = Pick<SavedLogSearch, 'Guid' | 'Name'>
+
 interface ViewerState {
+    saved?: SearchIdentity
     filters: LogFilters
     page: number
     sortColumn: LogsSortColumn
@@ -42,10 +40,8 @@ interface ViewerState {
     asOf: number
 }
 
-const returnKey = 'LogViewerReturn'
-
 function initialView(): ViewerState {
-    const saved = sessionStorage.getItem(returnKey)
+    const saved = sessionStorage.getItem(LOG_VIEWER_RETURN_KEY)
     if (saved) {
         return JSON.parse(saved)
     }
@@ -59,14 +55,19 @@ function validate(filters: LogFilters) {
     if (filters.range === 'custom' && filters.from && filters.to && filters.from > filters.to) {
         return 'From must be earlier than or equal to To.'
     }
-    for (const filter of filters.attributes) {
-        if (!filter.Attribute) {
+    if (filters.range === 'custom' && !filters.from && !filters.to) return 'Choose a start or end date.'
+    if (filters.text.length > 4000) return 'Search text is limited to 4,000 characters.'
+    const conditions = filters.groups.flatMap(group => group.Filters)
+    if (conditions.length > 64) return 'Use up to 64 conditions per search.'
+    for (const filter of conditions) {
+        if (!filter.Attribute.trim()) {
             return 'Select an attribute to filter by.'
         }
+        if ((filter.Value?.length ?? 0) > 4000) return 'Filter values are limited to 4,000 characters.'
         if (logFilterNeedsValue(filter.Operator) && !filter.Value?.trim()) {
             return 'Enter a value for the attribute filter.'
         }
-        if (numericOperators.has(filter.Operator) && !Number.isFinite(Number(filter.Value))) {
+        if (numericOperators.has(filter.Operator) && !/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(filter.Value?.trim() ?? '')) {
             return 'Enter a number for the attribute comparison.'
         }
     }
@@ -105,12 +106,13 @@ export function useLogSearch() {
     const [initial] = useState(initialView)
     const [page, setPage] = useState(initial.page)
     const [filters, setFilters] = useState(initial.filters)
-    const [attributesOpen, setAttributesOpen] = useState(initial.filters.attributes.length > 0)
+    const [saved, setSaved] = useState(initial.saved)
+    const [attributesOpen, setAttributesOpen] = useState(false)
     const [expanded, setExpanded] = useState<string>()
     const [automatic, setAutomatic] = useState(false)
     const [asOf, setAsOf] = useState(initial.asOf)
     const snapshot = useRef(initial.snapshotId)
-    const { sortColumn, sortDirection, handleSort } = useTableSort(initial.sortColumn, setPage, initial.sortDirection)
+    const { sortColumn, sortDirection, handleSort, setSort } = useTableSort(initial.sortColumn, setPage, initial.sortDirection)
     const request = useMemo(() => ({ filters, page, sortColumn, sortDirection, asOf }),
         [filters, page, sortColumn, sortDirection, asOf])
     const [response, setResponse] = useState<{
@@ -119,12 +121,27 @@ export function useLogSearch() {
         updated?: Date
         error?: string
     }>()
+    const criteria = useMemo(() => ({
+        SearchText: filters.text.trim() || null,
+        Levels: filters.levels,
+        SortColumn: sortColumn,
+        SortDirection: sortDirection,
+        AttributeGroups: filters.groups,
+        MatchAnyGroup: filters.matchAnyGroup,
+    }), [filters, sortColumn, sortDirection])
+
+    function definition(): LogSearchDefinition {
+        let bounds: { From: string | null, To: string | null } = { From: null, To: null }
+        if (filters.range === 'custom') bounds = timeBounds(filters, asOf)
+        return { ...criteria, Range: filters.range, ...bounds }
+    }
+
     const validation = validate(filters)
     const loading = !validation && response?.request !== request
     const paused = page !== 1 || !!expanded || !!validation || !!response?.error
 
     useEffect(() => {
-        sessionStorage.removeItem(returnKey)
+        sessionStorage.removeItem(LOG_VIEWER_RETURN_KEY)
     }, [])
 
     useEffect(() => {
@@ -137,13 +154,10 @@ export function useLogSearch() {
                     Page: page,
                     PageSize: 50,
                     SnapshotId: snapshot.current,
-                    SearchText: filters.text.trim() || null,
+                    ...criteria,
                     ...timeBounds(filters, asOf),
                     Level: null,
-                    Levels: filters.levels,
-                    SortColumn: sortColumn,
-                    SortDirection: sortDirection,
-                    AttributeFilters: filters.attributes,
+                    AttributeFilters: [],
                 }, signal)
                 if (signal.aborted) return
                 snapshot.current = result.SnapshotId
@@ -164,13 +178,13 @@ export function useLogSearch() {
             }
         }
         let delay = 0
-        if (filters.text || filters.attributes.length) delay = 250
+        if (filters.text || filters.groups.length) delay = 250
         const timer = window.setTimeout(load, delay)
         return () => {
             window.clearTimeout(timer)
             controller.abort()
         }
-    }, [request, validation, filters, page, sortColumn, sortDirection, asOf])
+    }, [request, validation, filters, page, criteria, asOf])
 
     function refresh() {
         snapshot.current = undefined
@@ -193,16 +207,31 @@ export function useLogSearch() {
     }
 
     function filterByProperty(filter: LogAttributeFilter) {
-        const otherFilters = filters.attributes.filter(existing =>
-            existing.Attribute !== filter.Attribute || existing.Operator !== filter.Operator)
+        const groups = narrowSearch(filters.groups, filters.matchAnyGroup, filter)
         setAttributesOpen(true)
-        changeFilters({ attributes: [...otherFilters, filter] })
+        changeFilters({ groups })
+    }
+
+    function loadSearch(search: SavedLogSearch) {
+        const { Definition: definition } = search
+        setSaved({ Guid: search.Guid, Name: search.Name })
+        setSort(definition.SortColumn, definition.SortDirection)
+        setAttributesOpen(false)
+        changeFilters({
+            text: definition.SearchText ?? '',
+            range: definition.Range,
+            from: toLocalDateTime(definition.From),
+            to: toLocalDateTime(definition.To),
+            levels: definition.Levels,
+            groups: definition.AttributeGroups,
+            matchAnyGroup: definition.MatchAnyGroup,
+        })
     }
 
     function rememberView(adding: boolean) {
         let view: ViewerState = { ...request, snapshotId: snapshot.current }
         if (adding) view = { ...request, page: 1, asOf: Date.now() }
-        sessionStorage.setItem(returnKey, JSON.stringify(view))
+        sessionStorage.setItem(LOG_VIEWER_RETURN_KEY, JSON.stringify({ ...view, saved }))
     }
 
     let result = response?.result ?? empty
@@ -212,7 +241,12 @@ export function useLogSearch() {
 
     return {
         result, error, loading, validation, updated: response?.updated,
-        filters, changeFilters, clear: () => changeFilters(initialFilters), refresh, rememberView,
+        filters, changeFilters, refresh, rememberView, saved, setSaved, definition, loadSearch,
+        clear() {
+            changeFilters(initialFilters)
+            setAttributesOpen(false)
+            setSaved(undefined)
+        },
         attributesOpen, setAttributesOpen, filterByProperty,
         automatic, setAutomatic, paused, expanded, setExpanded,
         sortColumn, sortDirection,

@@ -215,3 +215,39 @@
     .searchBar { grid-template-columns: minmax(0, 1fr); }
     .searchBar button { min-height: 2.5rem; }
 }
+
+.conditions,
+.conditionGroup {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .4rem;
+    font-size: .72rem;
+    color: var(--muted);
+}
+
+.conditionGroup {
+    max-width: 100%;
+    padding: .35rem;
+    border-radius: .4rem;
+    background: #f0f4fb;
+}
+
+.conditionGroup :global(.MuiChip-root) {
+    background: white;
+    max-width: min(23rem, 100%);
+    font-weight: 500;
+}
+
+.savedName {
+    max-width: min(18rem, 100%);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+    color: var(--ink);
+}
+
+.savedItem { overflow-wrap: anywhere; }
+.dialogActions { flex-wrap: wrap; row-gap: .5rem; }
+.actions :global(.MuiFormControlLabel-root) { margin-inline: 0; }

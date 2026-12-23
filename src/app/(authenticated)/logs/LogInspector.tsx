@@ -1,5 +1,6 @@
 import CloseIcon from '@mui/icons-material/Close'
 import ContentCopyIcon from '@mui/icons-material/ContentCopy'
+import FilterAltOffOutlinedIcon from '@mui/icons-material/FilterAltOffOutlined'
 import FilterAltOutlinedIcon from '@mui/icons-material/FilterAltOutlined'
 import { Alert, Button, IconButton, LinearProgress, Tooltip } from '@mui/material'
 import Link from 'next/link'
@@ -8,7 +9,7 @@ import { isAxiosError } from 'axios'
 import { logClient } from '@/clients/LogClient'
 import { useAppSnackbar } from '@/components/AppSnackbarProvider'
 import { AppSnackbarSeverity } from '@/models/AppSnackbarState'
-import { LogAttributeFilter } from '@/models/LogAttributeFilter'
+import { attributePathLabel, LogAttributeFilter, logFilterLabel } from '@/models/LogAttributeFilter'
 import { LogDetail } from '@/models/LogDetail'
 import { LogSummary } from '@/models/LogSummary'
 import { isContainer, propertyFilter, propertyText, readLogEvent } from './logEvent'
@@ -44,7 +45,12 @@ function CopyButton({ label, value }: { label: string, value: unknown }) {
     )
 }
 
-function PropertyValue({ value }: { value: unknown }) {
+interface PropertyProps {
+    path: string[]
+    onFilter: ApplyFilter
+}
+
+function PropertyValue({ value, path, onFilter }: PropertyProps & { value: unknown }) {
     const [open, setOpen] = useState(false)
     if (!isContainer(value)) {
         return <code data-type={typeof value}>{propertyText(value) || '""'}</code>
@@ -56,32 +62,39 @@ function PropertyValue({ value }: { value: unknown }) {
     return (
         <details onToggle={event => setOpen(event.currentTarget.open)}>
             <summary>{description}</summary>
-            {open && <Properties entries={Object.entries(value)} />}
+            {open && <Properties entries={Object.entries(value)} path={path} onFilter={onFilter} />}
         </details>
     )
 }
 
-function Properties({ entries, onFilter }: { entries: [string, unknown][], onFilter?: ApplyFilter }) {
+function Properties({ entries, path, onFilter }: PropertyProps & { entries: [string, unknown][] }) {
     return (
         <dl className={styles.properties}>
             {entries.map(([name, value]) => {
-                let filter: LogAttributeFilter | undefined
-                if (onFilter) filter = propertyFilter(name, value)
-                let action = `Filter where ${name} exists`
-                if (filter?.Value != null) action = `Filter by ${name} value`
+                const keys = [...path, name]
+                const include = propertyFilter(keys, value, false)
+                const exclude = propertyFilter(keys, value, true)
+                const label = attributePathLabel({ Attribute: keys[0], Path: keys.slice(1) })
                 return (
                     <div key={name}>
                         <dt>{name || '""'}</dt>
-                        <dd className={styles.value}><PropertyValue value={value} /></dd>
+                        <dd className={styles.value}><PropertyValue value={value} path={keys} onFilter={onFilter} /></dd>
                         <dd className={styles.tools}>
-                            {filter && onFilter && (
-                                <Tooltip title={action}>
-                                    <IconButton size="small" aria-label={action} onClick={() => onFilter(filter)}>
-                                        <FilterAltOutlinedIcon fontSize="small" />
-                                    </IconButton>
-                                </Tooltip>
+                            {include && exclude && (
+                                <>
+                                    <Tooltip title={logFilterLabel(include)}>
+                                        <IconButton size="small" aria-label={`Include ${label}`} onClick={() => onFilter(include)}>
+                                            <FilterAltOutlinedIcon fontSize="small" />
+                                        </IconButton>
+                                    </Tooltip>
+                                    <Tooltip title={logFilterLabel(exclude)}>
+                                        <IconButton size="small" aria-label={`Exclude ${label}`} onClick={() => onFilter(exclude)}>
+                                            <FilterAltOffOutlinedIcon fontSize="small" />
+                                        </IconButton>
+                                    </Tooltip>
+                                </>
                             )}
-                            <CopyButton label={name} value={value} />
+                            <CopyButton label={label} value={value} />
                         </dd>
                     </div>
                 )
@@ -105,7 +118,7 @@ function EventData({ detail, onFilter }: { detail: LogDetail, onFilter: ApplyFil
             {fields.size > 0 && (
                 <section>
                     <h4>Properties <span className={styles.count}>{fields.size}</span></h4>
-                    <Properties entries={Array.from(fields)} onFilter={onFilter} />
+                    <Properties entries={Array.from(fields)} path={[]} onFilter={onFilter} />
                 </section>
             )}
             {invalid && <Alert severity="warning">This event contains invalid JSON. The original text is available below.</Alert>}

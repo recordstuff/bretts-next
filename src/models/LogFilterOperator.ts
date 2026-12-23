@@ -3,6 +3,7 @@ export enum LogFilterOperator {
     DoesNotExist = 'DoesNotExist',
     Equals = 'Equals',
     DoesNotEqual = 'DoesNotEqual',
+    Excludes = 'Excludes',
     Contains = 'Contains',
     DoesNotContain = 'DoesNotContain',
     GreaterThan = 'GreaterThan',

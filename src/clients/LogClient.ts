@@ -1,7 +1,12 @@
 import { HttpClient } from './HttpClient'
+import { LogAttributePath } from '@/models/LogAttributeFilter'
 import { LogDetail } from '@/models/LogDetail'
 import { LogSearchParameters, LogSearchResult } from '@/models/LogSearchParameters'
 import { LogNew } from '@/models/LogNew'
+
+interface AttributeQuery extends LogAttributePath {
+    SearchText?: string
+}
 
 class LogClient extends HttpClient {
     constructor() {
@@ -14,6 +19,14 @@ class LogClient extends HttpClient {
 
     public getAttributes(signal?: AbortSignal): Promise<string[]> {
         return this.get<string[]>('attributes', null, signal)
+    }
+
+    public getValues(query: AttributeQuery, signal?: AbortSignal): Promise<string[]> {
+        return this.post<AttributeQuery, string[]>('values', query, signal)
+    }
+
+    public getChildren(query: AttributeQuery, signal?: AbortSignal): Promise<string[]> {
+        return this.post<AttributeQuery, string[]>('children', query, signal)
     }
 
     public getLog(guid: string, signal?: AbortSignal): Promise<LogDetail> {

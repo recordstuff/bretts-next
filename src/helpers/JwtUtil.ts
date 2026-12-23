@@ -1,4 +1,5 @@
 import { ENCODED_TOKEN_NAME, JwtField, JwtRole } from "../models/Jwt"
+import { LOG_VIEWER_RETURN_KEY } from '@/models/SavedLogSearch'
 
 class JwtUtil {
     public get isExpired() : boolean {
@@ -76,6 +77,7 @@ class JwtUtil {
     }
 
     public clear(): void {
+        sessionStorage.removeItem(LOG_VIEWER_RETURN_KEY)
         sessionStorage.removeItem(ENCODED_TOKEN_NAME)
         sessionStorage.removeItem(JwtField.DisplayName)        
         sessionStorage.removeItem(JwtField.ExpirationSeconds)

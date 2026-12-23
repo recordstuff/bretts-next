@@ -2,6 +2,7 @@ import { SortDirection } from '@/models/SortDirection'
 import { Dispatch, SetStateAction, useState } from 'react'
 
 interface TableSort<TSortColumn> {
+    setSort: (column: TSortColumn, direction: SortDirection) => void
     handleSort: (column: TSortColumn) => void
     sortColumn: TSortColumn
     sortDirection: SortDirection
@@ -15,22 +16,19 @@ export const useTableSort = <TSortColumn>(
     const [sortColumn, setSortColumn] = useState<TSortColumn>(initialSortColumn)
     const [sortDirection, setSortDirection] = useState<SortDirection>(initialSortDirection)
 
-    const handleSort = (column: TSortColumn): void => {
+    const setSort = (column: TSortColumn, direction: SortDirection): void => {
+        setSortColumn(column)
+        setSortDirection(direction)
         setPage(1)
-
-        if (column !== sortColumn) {
-            setSortColumn(column)
-            setSortDirection(SortDirection.Ascending)
-            return
-        }
-
-        if (sortDirection === SortDirection.Ascending) {
-            setSortDirection(SortDirection.Descending)
-        }
-        else {
-            setSortDirection(SortDirection.Ascending)
-        }
     }
 
-    return { handleSort, sortColumn, sortDirection }
+    const handleSort = (column: TSortColumn): void => {
+        let direction = SortDirection.Ascending
+        if (column === sortColumn && sortDirection === SortDirection.Ascending) {
+            direction = SortDirection.Descending
+        }
+        setSort(column, direction)
+    }
+
+    return { setSort, handleSort, sortColumn, sortDirection }
 }
