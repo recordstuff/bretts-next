@@ -17,7 +17,15 @@ See it hosted at [NextJS Demo](https://nextjs.brettdrake.org).
 
 Open **Log** as an administrator. Search matches messages, templates, exceptions and event JSON. Select multiple levels to include any of them. Every attribute condition must match. Custom dates use your browser's time zone and include the entire final minute.
 
-The viewer shows 50 events per page. Paging and sorting use the same upper log ID until you change filters or refresh. Refresh returns to the first page. Optional 15-second refresh pauses when a row is expanded, you leave page one, the tab is hidden or a request fails. Click a row or press Enter on its timestamp to read the full message. **Edit Log** opens the existing editor.
+The viewer shows 50 events per page. Paging and sorting use the same upper log ID until you change filters or refresh. Refresh returns to the first page. Optional 15-second refresh pauses when a row is expanded, you leave page one, the tab is hidden or a request fails.
+
+### Inspect an event
+
+Click a row or press Enter on its timestamp. The inspector loads details only for the expanded event. Expand objects and arrays to inspect their contents. **Event JSON** formats the payload for reading and its copy button preserves the original text. The row shows local time and the inspector shows UTC.
+
+Use the filter icon to match a property value and return to page one. This keeps your other search criteria and opens **Attributes** so you can adjust the condition. Null, blank and complex values offer an existence check. The API supports direct Serilog properties and legacy root fields. Children inside objects and arrays can be copied, but have no separate filter.
+
+Press Escape inside the inspector or use its close button to return to the timestamp. **Edit Log** opens the separate editor.
 
 ### Shared list controls
 

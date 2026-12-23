@@ -2,13 +2,13 @@
 
 import ChevronRightIcon from '@mui/icons-material/ChevronRight'
 import { Alert, Button, TableBody, TableCell, TableRow } from '@mui/material'
-import Link from 'next/link'
 import { Fragment, useContext, useEffect, useRef } from 'react'
 import { LeftDrawerContext } from '@/components/LeftDrawerProvider'
 import PaginatedEntityList from '@/components/PaginatedEntityList'
 import SortableTableHead from '@/components/SortableTableHead'
 import { getLogEventLevelName } from '@/models/LogEventLevel'
 import { LogsSortColumn } from '@/models/LogsSortColumn'
+import LogInspector from './LogInspector'
 import LogToolbar from './LogToolbar'
 import { useLogSearch } from './useLogSearch'
 import styles from './logs.module.css'
@@ -40,7 +40,13 @@ export default function Logs() {
     const { firstBreadcrumb, setPageTitle } = useContext(LeftDrawerContext)
     const viewer = useLogSearch()
     const section = useRef<HTMLElement>(null)
+    const attributesButton = useRef<HTMLButtonElement>(null)
     const { result, expanded, setExpanded, error, validation } = viewer
+
+    function focusViewer(target = section.current) {
+        target?.focus({ preventScroll: true })
+        section.current?.scrollIntoView({ block: 'start' })
+    }
 
     useEffect(() => {
         setPageTitle('Log Viewer')
@@ -56,12 +62,11 @@ export default function Logs() {
     return (
         <section ref={section} tabIndex={-1} className={styles.viewer} aria-label="Log viewer">
             <PaginatedEntityList
-                filters={<LogToolbar viewer={viewer} />}
+                filters={<LogToolbar viewer={viewer} attributesButton={attributesButton} />}
                 paginationResult={result}
                 setPage={next => {
                     viewer.setPage(next)
-                    section.current?.focus({ preventScroll: true })
-                    section.current?.scrollIntoView({ block: 'start' })
+                    focusViewer()
                 }}
                 loading={viewer.loading}
                 columnCount={columns.length}
@@ -77,6 +82,8 @@ export default function Logs() {
                 <TableBody>
                     {result.Items.map(log => {
                         const open = expanded === log.Guid
+                        let regionId
+                        if (open) regionId = `event-${log.Guid}`
                         const level = getLogEventLevelName(log.Level) || 'Unknown'
                         const message = log.Message || 'No message'
                         const toggle = () => {
@@ -89,6 +96,7 @@ export default function Logs() {
                                 <TableRow className={styles.event} onClick={toggle} selected={open}>
                                     <TableCell>
                                         <button className={styles.expand} type="button" aria-expanded={open}
+                                            id={`toggle-${log.Guid}`} aria-controls={regionId}
                                             aria-label={`Event ${log.TimeStamp ?? log.Guid} · ${level}`}>
                                             <ChevronRightIcon fontSize="small" />
                                             <Timestamp value={log.TimeStamp} />
@@ -103,16 +111,18 @@ export default function Logs() {
                                 {open && (
                                     <TableRow className={styles.details}>
                                         <TableCell colSpan={columns.length}>
-                                            <pre>{message}</pre>
-                                            <div className={styles.metadata}>
-                                                <span><b>Source</b> {log.SourceContext || '—'}</span>
-                                                <span><b>Server</b> {log.ServerName || '—'}</span>
-                                                <span><b>Environment</b> {log.Environment || '—'}</span>
-                                                <span><b>Id</b> {log.Guid}</span>
-                                                <Link className="entity-id-link" href={`/log/${log.Guid}`} onClick={() => viewer.rememberView(false)}>
-                                                    Edit Log
-                                                </Link>
-                                            </div>
+                                            <LogInspector
+                                                summary={log}
+                                                onClose={() => {
+                                                    setExpanded(undefined)
+                                                    document.getElementById(`toggle-${log.Guid}`)?.focus()
+                                                }}
+                                                onEdit={() => viewer.rememberView(false)}
+                                                onFilter={filter => {
+                                                    viewer.filterByProperty(filter)
+                                                    focusViewer(attributesButton.current)
+                                                }}
+                                            />
                                         </TableCell>
                                     </TableRow>
                                 )}

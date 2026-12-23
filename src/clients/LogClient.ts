@@ -16,8 +16,8 @@ class LogClient extends HttpClient {
         return this.get<string[]>('attributes', null, signal)
     }
 
-    public getLog(guid: string): Promise<LogDetail> {
-        return this.get<LogDetail>(`log/${guid}`)
+    public getLog(guid: string, signal?: AbortSignal): Promise<LogDetail> {
+        return this.get<LogDetail>(`log/${guid}`, null, signal)
     }
 
     public insertLog(log: LogNew): Promise<LogDetail> {

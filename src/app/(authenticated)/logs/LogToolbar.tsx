@@ -6,7 +6,7 @@ import RefreshIcon from '@mui/icons-material/Refresh'
 import SearchIcon from '@mui/icons-material/Search'
 import { Alert, Button, FormControlLabel, IconButton, InputAdornment, MenuItem, Switch, TextField, ToggleButton, ToggleButtonGroup } from '@mui/material'
 import Link from 'next/link'
-import { useState } from 'react'
+import { RefObject } from 'react'
 import LogAttributeFilters from '@/components/LogAttributeFilters'
 import { LOG_EVENT_LEVEL_OPTIONS, LogEventLevel } from '@/models/LogEventLevel'
 import { LogFilters, timeRanges, useLogSearch } from './useLogSearch'
@@ -14,9 +14,14 @@ import styles from './logs.module.css'
 
 const zone = new Intl.DateTimeFormat().resolvedOptions().timeZone
 
-export default function LogToolbar({ viewer }: { viewer: ReturnType<typeof useLogSearch> }) {
+interface ToolbarProps {
+    viewer: ReturnType<typeof useLogSearch>
+    attributesButton: RefObject<HTMLButtonElement>
+}
+
+export default function LogToolbar({ viewer, attributesButton }: ToolbarProps) {
     const { filters, changeFilters, result, loading, automatic, paused, updated } = viewer
-    const [open, setOpen] = useState(filters.attributes.length > 0)
+    const { attributesOpen, setAttributesOpen } = viewer
     let status = 'Auto refresh · 15s'
     if (automatic && paused) status = 'Auto refresh paused'
     let count = `${result.ItemCount.toLocaleString()} events`
@@ -88,12 +93,13 @@ export default function LogToolbar({ viewer }: { viewer: ReturnType<typeof useLo
                             </ToggleButton>
                         ))}
                     </ToggleButtonGroup>
-                    <Button size="small" startIcon={<FilterListIcon />} aria-expanded={open} onClick={() => setOpen(!open)}>
+                    <Button size="small" startIcon={<FilterListIcon />}
+                        ref={attributesButton} aria-expanded={attributesOpen} onClick={() => setAttributesOpen(!attributesOpen)}>
                         {attributeLabel}
                     </Button>
-                    <Button size="small" onClick={() => { viewer.clear(); setOpen(false) }}>Clear filters</Button>
+                    <Button size="small" onClick={() => { viewer.clear(); setAttributesOpen(false) }}>Clear filters</Button>
                 </div>
-                {open && (
+                {attributesOpen && (
                     <LogAttributeFilters
                         filters={filters.attributes}
                         onChange={attributes => changeFilters({ attributes })}

@@ -105,6 +105,7 @@ export function useLogSearch() {
     const [initial] = useState(initialView)
     const [page, setPage] = useState(initial.page)
     const [filters, setFilters] = useState(initial.filters)
+    const [attributesOpen, setAttributesOpen] = useState(initial.filters.attributes.length > 0)
     const [expanded, setExpanded] = useState<string>()
     const [automatic, setAutomatic] = useState(false)
     const [asOf, setAsOf] = useState(initial.asOf)
@@ -191,6 +192,13 @@ export function useLogSearch() {
         refresh()
     }
 
+    function filterByProperty(filter: LogAttributeFilter) {
+        const otherFilters = filters.attributes.filter(existing =>
+            existing.Attribute !== filter.Attribute || existing.Operator !== filter.Operator)
+        setAttributesOpen(true)
+        changeFilters({ attributes: [...otherFilters, filter] })
+    }
+
     function rememberView(adding: boolean) {
         let view: ViewerState = { ...request, snapshotId: snapshot.current }
         if (adding) view = { ...request, page: 1, asOf: Date.now() }
@@ -205,6 +213,7 @@ export function useLogSearch() {
     return {
         result, error, loading, validation, updated: response?.updated,
         filters, changeFilters, clear: () => changeFilters(initialFilters), refresh, rememberView,
+        attributesOpen, setAttributesOpen, filterByProperty,
         automatic, setAutomatic, paused, expanded, setExpanded,
         sortColumn, sortDirection,
         handleSort(column: LogsSortColumn) {

@@ -22,35 +22,29 @@ const OPERATORS = [
 ] as const
 
 interface LogAttributeFiltersProps {
-
     filters: LogAttributeFilter[]
     onChange: (filters: LogAttributeFilter[]) => void
 }
 
 const LogAttributeFilters: FC<LogAttributeFiltersProps> = ({ filters, onChange }) => {
-    const [attributes, setAttributes] = useState<string[]>()
+    const [names, setNames] = useState<string[]>()
     const [failed, setFailed] = useState(false)
     const [attempt, setAttempt] = useState(0)
     useEffect(() => {
         const controller = new AbortController()
         const { signal } = controller
         logClient.getAttributes(signal)
-            .then(names => { if (!signal.aborted) setAttributes(names) })
+            .then(names => { if (!signal.aborted) setNames(names) })
             .catch(() => { if (!signal.aborted) setFailed(true) })
         return () => controller.abort()
     }, [attempt])
     const operatorLabelId = useId()
-
-
-    if (failed) {
-        const retry = () => {
-            setFailed(false)
-            setAttempt(attempt + 1)
-        }
-        return <Alert severity="warning" action={<Button onClick={retry}>Retry</Button>}>Could not load attribute names.</Alert>
+    const retry = () => {
+        setFailed(false)
+        setAttempt(attempt + 1)
     }
-    if (!attributes) return <LinearProgress aria-label="Loading attributes" />
-    if (!attributes.length && !filters.length) return <Alert severity="info">No structured attributes found.</Alert>
+    // Keep active conditions editable even if the list of available names fails to load.
+    const attributes = Array.from(new Set([...(names ?? []), ...filters.map(filter => filter.Attribute).filter(Boolean)]))
 
     const addFilter = (): void => {
         if (attributes.length === 0) {
@@ -79,6 +73,9 @@ const LogAttributeFilters: FC<LogAttributeFiltersProps> = ({ filters, onChange }
 
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+            {failed && <Alert severity="warning" action={<Button onClick={retry}>Retry</Button>}>Could not load attribute names.</Alert>}
+            {!failed && !names && <LinearProgress aria-label="Loading attributes" />}
+            {names?.length === 0 && !filters.length && <Alert severity="info">No structured attributes found.</Alert>}
             {filters.map((filter, index) => (
                 <Box
                     key={index}
